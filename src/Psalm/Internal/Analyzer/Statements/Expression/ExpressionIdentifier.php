@@ -404,6 +404,22 @@ final class ExpressionIdentifier
     }
 
     /**
+     * The key that is in scope where a check showed that the item $var_id of a variable can't carry some taints: its
+     * type holds them (see Context::addTaintCheck()). Null for an item of a property or of $GLOBALS, which can change
+     * without the variable being written: through another object, a magic getter or a global variable.
+     *
+     * @psalm-pure
+     */
+    public static function getCheckedId(string $var_id): ?string
+    {
+        if (str_starts_with($var_id, '$GLOBALS[') || str_contains($var_id, '->') || str_contains($var_id, '::')) {
+            return null;
+        }
+
+        return '#checked (' . $var_id . ')';
+    }
+
+    /**
      * The variable that has the value of `$a = $b`, `$a ??= $b`, `$a += $b`, `++$a` or `--$a` afterwards, or the
      * expression itself
      *

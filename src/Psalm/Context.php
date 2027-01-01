@@ -41,6 +41,7 @@ use Psalm\Type\Atomic\TClassString;
 use Psalm\Type\Atomic\TDependentGetClass;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Atomic\TLiteralInt;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Atomic\TObjectWithProperties;
@@ -1965,14 +1966,106 @@ final class Context
     public function containsNeedle(string $haystack_id, string $comparand): bool
     {
         $contained_id = ExpressionIdentifier::getContainedId($haystack_id, $comparand);
+
         $found_at = $contained_id !== null ? $this->getCheckStamp($contained_id) : null;
 
-        if ($contained_id === null || $found_at === null) {
-            return false;
+        return $contained_id !== null && $found_at !== null && $this->isCheckCurrent($contained_id, $found_at);
+    }
+
+    /**
+     * The type of the key recording the checks of an item (see ExpressionIdentifier::getCheckedId()), with one more: a
+     * literal for each way that leads here, which lists the stamp of each check made on it, the taints it showed the
+     * item can't carry, and those it can't carry as long as it stays whole
+     *
+     * @internal
+     * @psalm-capabilities read-globals
+     */
+    public static function addTaintCheck(?Union $checks, int $removed_taints, int $whole_removed_taints): Union
+    {
+        $check = self::getLatestRemovalStamp() . ' ' . $removed_taints . ' ' . $whole_removed_taints;
+        $literals = [];
+
+        foreach ($checks !== null && !$checks->possibly_undefined ? $checks->getLiteralStrings() : [] as $literal) {
+            $made = array_filter(
+                explode(',', $literal->value),
+                static function (string $made_check) use ($removed_taints, $whole_removed_taints): bool {
+                    [, $removed, $whole_removed] = self::parseTaintCheck($made_check);
+
+                    return ($removed & ~$removed_taints) !== 0
+                        || ($whole_removed & ~($removed_taints | $whole_removed_taints)) !== 0;
+                },
+            );
+            $literals[] = TLiteralString::make(implode(',', [...$made, $check]));
         }
 
+        return new Union($literals === [] ? [TLiteralString::make($check)] : $literals);
+    }
+
+    /**
+     * The taints the checks of an item showed it can't carry, and those it can't carry as long as it stays whole, if it
+     * didn't change since: those of every way that leads here (see addTaintCheck())
+     *
+     * @return array{int, int}
+     * @internal
+     * @psalm-capabilities read-props
+     */
+    public function getTaintsRemovedByChecks(string $var_id): array
+    {
+        $checked_id = ExpressionIdentifier::getCheckedId($var_id);
+        $checks = $checked_id !== null ? $this->vars_in_scope[$checked_id] ?? null : null;
+
+        if ($checked_id === null
+            || $checks === null
+            || $checks->possibly_undefined
+            || $checks->possibly_undefined_from_try
+            || !$checks->allStringLiterals()
+        ) {
+            return [0, 0];
+        }
+
+        $removed_taints = -1;
+        $whole_removed_taints = -1;
+
+        foreach ($checks->getLiteralStrings() as $literal) {
+            $removed_here = 0;
+            $whole_removed_here = 0;
+
+            foreach (explode(',', $literal->value) as $check) {
+                [$checked_at, $removed, $whole_removed] = self::parseTaintCheck($check);
+
+                if ($this->isCheckCurrent($checked_id, $checked_at)) {
+                    $removed_here |= $removed;
+                    $whole_removed_here |= $removed | $whole_removed;
+                }
+            }
+
+            $removed_taints &= $removed_here;
+            $whole_removed_taints &= $whole_removed_here;
+        }
+
+        return [$removed_taints, $whole_removed_taints & ~$removed_taints];
+    }
+
+    /**
+     * @return array{int, int, int}
+     * @psalm-pure
+     */
+    private static function parseTaintCheck(string $check): array
+    {
+        $parts = explode(' ', $check);
+
+        return [(int) $parts[0], (int) ($parts[1] ?? 0), (int) ($parts[2] ?? 0)];
+    }
+
+    /**
+     * Whether nothing the check recorded under $check_id depends on changed since $checked_at
+     *
+     * @psalm-capabilities read-props
+     */
+    private function isCheckCurrent(string $check_id, int $checked_at): bool
+    {
         foreach ($this->parent_remove_vars as $changed_var_id => $changed_at) {
-            if ($changed_at > $found_at && ExpressionIdentifier::dependsOnVar($contained_id, $changed_var_id)) {
+            if ($changed_at > $checked_at && ExpressionIdentifier::dependsOnVar($check_id, $changed_var_id)) {
                 return false;
             }
         }

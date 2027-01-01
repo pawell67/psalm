@@ -1012,6 +1012,31 @@ class Reconciler
                 if ($parent_nodes !== null) {
                     $result_type = $result_type->setParentNodes($parent_nodes);
                 }
+
+                // each fetch of an item takes its data flow from the array, not from the type narrowed here
+                if ($statements_analyzer->taint_flow_graph && str_ends_with($key, ']')) {
+                    $removed = self::getTaintsRemovedByPatterns($new_type_parts, $before_adjustment, $input_taints)
+                        & $input_taints;
+                    $whole_removed = self::getTaintsRemovedByPatterns(
+                        $new_type_parts,
+                        $before_adjustment,
+                        $input_taints,
+                        true,
+                    ) & $input_taints & ~$removed;
+
+                    $checked_id = $removed !== 0 || $whole_removed !== 0
+                        ? ExpressionIdentifier::getCheckedId($key)
+                        : null;
+
+                    if ($checked_id !== null) {
+                        $existing_types[$checked_id] = Context::addTaintCheck(
+                            $existing_types[$checked_id] ?? null,
+                            $removed,
+                            $whole_removed,
+                        );
+                        $changed_var_ids[$checked_id] = true;
+                    }
+                }
             }
 
             if ($before_adjustment) {
