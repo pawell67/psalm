@@ -1609,6 +1609,7 @@ abstract class FunctionLikeAnalyzer extends SourceAnalyzer
             $storage->return_type_location,
             $context->has_returned,
             $global_context && ($global_context->inside_call || $global_context->inside_return),
+            $context,
         );
 
         $closure_yield_types = [];
@@ -3996,6 +3997,7 @@ abstract class FunctionLikeAnalyzer extends SourceAnalyzer
         ?CodeLocation $return_type_location = null,
         bool $did_explicitly_return = false,
         bool $closure_inside_call = false,
+        ?Context $context = null,
     ): void {
         ReturnTypeAnalyzer::verifyReturnType(
             $this->function,
@@ -4010,6 +4012,7 @@ abstract class FunctionLikeAnalyzer extends SourceAnalyzer
             [],
             $did_explicitly_return,
             $closure_inside_call,
+            context: $context,
         );
     }
 
