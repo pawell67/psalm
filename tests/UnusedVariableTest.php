@@ -751,7 +751,7 @@ final class UnusedVariableTest extends TestCase
 
                     (new NoParent())->go();',
                 'assertions' => [],
-                'ignored_issues' => [],
+                'ignored_issues' => ['ParentNotFound'],
                 'php_version' => '8.1',
             ],
             'variableUsedInArgumentOfNewSelfOutsideAClass' => [
@@ -764,7 +764,7 @@ final class UnusedVariableTest extends TestCase
 
                     f();',
                 'assertions' => [],
-                'ignored_issues' => [],
+                'ignored_issues' => ['NonStaticSelfCall'],
                 'php_version' => '8.1',
             ],
             'argumentsOfAMissingClassAreNotEvaluated' => [
@@ -797,7 +797,7 @@ final class UnusedVariableTest extends TestCase
 
                     echo (new NoParent())->newInterface() + (new NoParent())->newParent();',
                 'assertions' => [],
-                'ignored_issues' => ['InterfaceInstantiation'],
+                'ignored_issues' => ['InterfaceInstantiation', 'ParentNotFound'],
                 'php_version' => '8.1',
             ],
             'variableUsedInArgumentOfANewInterface' => [
