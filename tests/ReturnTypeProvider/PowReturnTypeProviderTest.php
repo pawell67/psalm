@@ -134,6 +134,43 @@ final class PowReturnTypeProviderTest extends TestCase
             ],
             'ignored_issues' => ['DeprecatedSyntax'],
         ];
+        yield 'floatZeroToANegativePowerIsAFloat' => [
+            'code' => '<?php
+                $a = pow(0.0, -2);
+                $b = pow(-0.0, -1);
+                $c = pow(0.0, -2.5);
+                $d = pow(0.0, -INF);
+                $e = pow(0, -2);
+                $f = pow(rand(0, 1) ? 0.0 : 2.0, -2);
+            ',
+            'assertions' => [
+                '$a===' => 'float',
+                '$b===' => 'float',
+                '$c===' => 'float',
+                '$d===' => 'float',
+                '$e===' => 'float',
+                '$f===' => 'float',
+            ],
+            'ignored_issues' => ['DeprecatedSyntax'],
+        ];
+        yield 'floatZeroToANonNegativePower' => [
+            'code' => '<?php
+                $a = pow(0.0, 2);
+                $b = pow(0.0, 0);
+                $c = pow(0.0, 0.0);
+                $d = pow(0.0, -0.0);
+                $e = pow(-0.0, 2);
+                $f = pow(0, 0.0);
+            ',
+            'assertions' => [
+                '$a===' => 'float(0)',
+                '$b===' => 'float(1)',
+                '$c===' => 'float(1)',
+                '$d===' => 'float(1)',
+                '$e===' => 'float(0)',
+                '$f===' => 'float(1)',
+            ],
+        ];
         yield 'zeroOperandWithAFloatIsAFloat' => [
             'code' => '<?php
                 function getFloat(): float {

@@ -930,6 +930,11 @@ final class PhpDeprecationTest extends TestCase
                     $a = pow(0, -1);',
                 'error_message' => 'Raising 0 to a negative power is deprecated since PHP 8.4, use fpow',
             ],
+            'floatZeroRaisedToANegativePowerWithPow' => [
+                'code' => '<?php
+                    $a = pow(0.0, -2);',
+                'error_message' => 'Raising 0 to a negative power is deprecated since PHP 8.4, use fpow',
+            ],
             'classNamedUnderscore' => [
                 'code' => '<?php
                     final class _ {}',

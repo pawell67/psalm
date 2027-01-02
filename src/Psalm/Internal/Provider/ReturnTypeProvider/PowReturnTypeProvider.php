@@ -153,7 +153,11 @@ final class PowReturnTypeProvider implements FunctionReturnTypeProviderInterface
                 return Type::getFloat(0.0);
             }
         }
-        if ($first_arg_literal !== 0 && $first_arg_literal !== null && $second_arg_literal !== null) {
+        if ($first_arg_literal !== null && $second_arg_literal !== null) {
+            if ((float) $first_arg_literal === 0.0 && $second_arg_literal < 0) {
+                return Type::getFloat();
+            }
+
             $result = $first_arg_literal ** $second_arg_literal;
 
             return is_int($result) ? Type::getInt(false, $result) : Type::getFloat($result);
