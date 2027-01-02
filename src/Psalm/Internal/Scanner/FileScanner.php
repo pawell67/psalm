@@ -64,6 +64,7 @@ class FileScanner implements FileSource
             $file_storage->file_path,
             $progress,
         );
+        $file_storage->has_parse_errors = $codebase->statements_provider->hasParseErrors($file_storage->file_path);
 
         foreach ($stmts as $stmt) {
             if (!$stmt instanceof PhpParser\Node\Stmt\ClassLike

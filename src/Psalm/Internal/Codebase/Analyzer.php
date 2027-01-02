@@ -1610,6 +1610,14 @@ final class Analyzer
         bool $dry_run,
         ?UnifiedDiffRenderer $diff_renderer = null,
     ): void {
+        $project_analyzer = ProjectAnalyzer::getInstance();
+        $file_storage = $project_analyzer->getCodebase()->file_storage_provider->find($file_path);
+
+        // a refactoring has to change every reference
+        if ($file_storage?->has_parse_errors && !$project_analyzer->isRefactoring()) {
+            return;
+        }
+
         FileManipulationBuffer::add(
             $file_path,
             FunctionDocblockManipulator::getManipulationsForFile($file_path),

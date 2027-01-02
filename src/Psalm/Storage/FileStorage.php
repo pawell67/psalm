@@ -158,6 +158,13 @@ final class FileStorage
     public bool $has_visitor_issues = false;
 
     /**
+     * Whether the parser had to skip some of the code of the file
+     *
+     * @internal
+     */
+    public bool $has_parse_errors = false;
+
+    /**
      * Whether the file declares strict_types
      */
     public bool $strict_types = false;

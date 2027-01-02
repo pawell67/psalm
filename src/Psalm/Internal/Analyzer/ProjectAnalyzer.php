@@ -1921,6 +1921,14 @@ final class ProjectAnalyzer
     }
 
     /**
+     * @psalm-mutation-free
+     */
+    public function isRefactoring(): bool
+    {
+        return $this->to_refactor !== [];
+    }
+
+    /**
      * @throws UnexpectedValueException if Psalm can't analyse code for this version
      * @psalm-pure
      */

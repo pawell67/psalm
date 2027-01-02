@@ -34,6 +34,7 @@ use Psalm\Internal\PhpVisitor\Reflector\TemplateTagParser;
 use Psalm\Internal\PhpVisitor\TraitFinder;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\Internal\Provider\FileReferenceProvider;
+use Psalm\Internal\Provider\FileStorageProvider;
 use Psalm\Internal\Scanner\DocblockParser;
 use Psalm\Internal\Type\TemplateInferredTypeReplacer;
 use Psalm\Internal\Type\TypeCombiner;
@@ -1088,7 +1089,11 @@ final class ClassLikes
         $unused_members = $find_unused_code
             ? $this->getUnusedMembers($methods, $code_use_graph, $dynamic_entry_nodes)
             : [];
-        $removable_members = $this->getRemovableMembers($code_use_graph, $unused_members);
+        $removable_members = $this->getRemovableMembers(
+            $code_use_graph,
+            $codebase->file_storage_provider,
+            $unused_members,
+        );
         $overriding_method_ids = $find_unused_code && $codebase->find_unused_variables
             ? $this->getOverridingMethodIds()
             : [];
@@ -3461,19 +3466,26 @@ final class ClassLikes
 
     /**
      * The statements of the unused members that psalter can remove, by the node of the member, without those that code
-     * which stays needs: psalter keeps some unused code, like a constructor or the methods of an unused class
+     * which stays needs: psalter keeps some unused code, like a constructor, the methods of an unused class or the code
+     * of a file with parse errors
      *
      * @param array<lowercase-string, list<UnusedMember>> $unused_members
      * @return array<string, CodeLocation>
-     * @psalm-capabilities read-props
+     * @psalm-capabilities read-props|read-globals
      */
-    private function getRemovableMembers(CodeUseGraph $code_use_graph, array $unused_members): array
-    {
+    private function getRemovableMembers(
+        CodeUseGraph $code_use_graph,
+        FileStorageProvider $file_storage_provider,
+        array $unused_members,
+    ): array {
         $removable = [];
 
         foreach ($unused_members as $members) {
             foreach ($members as [, , $node_id, $stmt_location]) {
-                if ($node_id !== null && $stmt_location !== null) {
+                if ($node_id !== null
+                    && $stmt_location !== null
+                    && !$file_storage_provider->find($stmt_location->file_path)?->has_parse_errors
+                ) {
                     $removable[$node_id] = $stmt_location;
                 }
             }

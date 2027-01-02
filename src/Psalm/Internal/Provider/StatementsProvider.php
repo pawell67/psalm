@@ -65,6 +65,11 @@ final class StatementsProvider
     private array $errors = [];
 
     /**
+     * @var array<string, true>
+     */
+    private array $files_with_parse_errors = [];
+
+    /**
      * @var array<string, array<int, array{int, int, int, int}>>
      */
     private array $diff_map = [];
@@ -143,7 +148,7 @@ final class StatementsProvider
         bool $is_library_file = false,
         bool $is_user_stub = false,
     ): array {
-        unset($this->errors[$file_path]);
+        unset($this->errors[$file_path], $this->files_with_parse_errors[$file_path]);
 
         $analysed_php_version_id = $analysis_php_version_id;
 
@@ -197,7 +202,7 @@ final class StatementsProvider
                 Perf\Collector::parsed();
             }
 
-            self::reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
+            $this->reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
 
             // most vendor files are only requested by the scanner, so they are kept from their second request on
             if ($parsed_from !== null && $parse_errors === []) {
@@ -298,7 +303,7 @@ final class StatementsProvider
             Perf\Collector::parsed();
         }
 
-        self::reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
+        $this->reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
 
         if ($existing_file_contents !== null && $existing_statements !== null && ($parse_errors === [] || $stmts)) {
             [, $unchanged_signature_members, $changed_members, $diff_map, $deletion_ranges]
@@ -388,6 +393,16 @@ final class StatementsProvider
     public function getErrors(): array
     {
         return $this->errors;
+    }
+
+    /**
+     * Whether the last getStatementsForFile() of the file, in this process, found parse errors
+     *
+     * @psalm-mutation-free
+     */
+    public function hasParseErrors(string $file_path): bool
+    {
+        return isset($this->files_with_parse_errors[$file_path]);
     }
 
     /**
@@ -584,7 +599,7 @@ final class StatementsProvider
             Perf\Collector::parserCacheHit();
         }
 
-        self::reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
+        $this->reportParseErrors($parse_errors, $file_contents, $file_path, $is_user_stub);
 
         if ($parse_errors !== [] && !$stmts) {
             $this->errors[$file_path] = true;
@@ -600,7 +615,7 @@ final class StatementsProvider
      *
      * @param list<PhpParser\Error> $parse_errors
      */
-    private static function reportParseErrors(
+    private function reportParseErrors(
         array $parse_errors,
         string $file_contents,
         string $file_path,
@@ -609,6 +624,8 @@ final class StatementsProvider
         if ($parse_errors === []) {
             return;
         }
+
+        $this->files_with_parse_errors[$file_path] = true;
 
         $config = Config::getInstance();
 
