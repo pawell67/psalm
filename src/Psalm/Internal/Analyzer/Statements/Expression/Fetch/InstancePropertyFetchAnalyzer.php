@@ -848,8 +848,22 @@ final class InstancePropertyFetchAnalyzer
         $declared_nullable = $declared_type !== null
             && ($declared_type->isNullable() || ($declared_type->hasTemplate() && !$stmt_type->hasTemplate()));
 
-        // null accepts an item where the property accepts the array it makes
-        $written_type = $stmt_type->isNull() ? $declared_type ?? Type::getMixed() : $stmt_type;
+        // null, or never where isset() is false, accepts an item where the property accepts the array it makes
+        $written_type = $stmt_type;
+
+        if ($in_assignment && ($stmt_type->isNull() || $stmt_type->isNever())) {
+            $declaring_class = $codebase->properties->getDeclaringClassForProperty($property_id, true);
+            $written_type = $declared_type !== null && $declaring_class !== null
+                ? AtomicPropertyFetchAnalyzer::expandSelfAndStatic(
+                    $codebase,
+                    $declared_type,
+                    $codebase->classlike_storage_provider->get($declaring_class),
+                    $property_id,
+                    $source->getFQCLN() ?? $declaring_class,
+                    false,
+                )
+                : Type::getMixed();
+        }
 
         if ($context->inside_isset
             // writing an offset creates an uninitialized property that accepts an array, unless it is readonly

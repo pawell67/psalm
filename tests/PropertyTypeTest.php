@@ -13957,6 +13957,94 @@ final class PropertyTypeTest extends TestCase
                         }
                     }',
             ],
+            'propertySetAfterANegatedIssetInConstructor' => [
+                'code' => '<?php
+                    final class SetAfterTheIf {
+                        private readonly int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                echo "a";
+                            }
+
+                            $this->p = 1;
+                        }
+                    }
+
+                    final class SetAfterAReturn {
+                        private int $p;
+
+                        public function __construct() {
+                            if (isset($this->p)) {
+                                return;
+                            }
+
+                            $this->p = 1;
+                        }
+                    }
+
+                    final class ThrowsWhereItIsNotSet {
+                        private int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                throw new Exception();
+                            }
+                        }
+                    }
+
+                    final class SetInATry {
+                        private int $p;
+
+                        public function __construct() {
+                            try {
+                                $this->p = random_int(0, 1);
+                            } catch (Exception) {
+                            }
+
+                            if (!isset($this->p)) {
+                                $this->p = 1;
+                            }
+                        }
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
+            'offsetOfAPropertyAssignedWhereItIsNotSetInConstructor' => [
+                'code' => '<?php
+                    final class ClassConstant {
+                        private const INITIAL = ["a" => 1];
+
+                        /** @var self::INITIAL */
+                        private array $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                $this->p["a"] = 1;
+                            }
+                        }
+                    }
+
+                    /** @psalm-type Map = array<string, int> */
+                    final class Types {
+                    }
+
+                    /** @psalm-import-type Map from Types */
+                    final class Alias {
+                        /** @var Map */
+                        private array $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                $this->p["a"] = 1;
+                            }
+                        }
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
             'propertyWithoutANativeTypeAndANullablePropertyTagReadInConstructor' => [
                 'code' => '<?php
                     /** @property int|null $p */
@@ -20319,6 +20407,92 @@ final class PropertyTypeTest extends TestCase
                     }',
                 'error_message' => 'PropertyNotSetInConstructor',
                 'error_levels' => ['RedundantPropertyInitializationCheck'],
+                'php_version' => '8.1',
+            ],
+            'propertyOnlyCheckedWithANegatedIssetIsNotSetInTheConstructor' => [
+                'code' => '<?php
+                    final class A {
+                        private int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                echo "a";
+                            }
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor',
+                'error_levels' => [],
+                'php_version' => '8.1',
+            ],
+            'propertySetInOneBranchWhereItIsNotSetIsNotAlwaysSetInTheConstructor' => [
+                'code' => '<?php
+                    final class A {
+                        private int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                if (rand(0, 1)) {
+                                    $this->p = 1;
+                                }
+                            }
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor',
+                'error_levels' => [],
+                'php_version' => '8.1',
+            ],
+            'propertyIsNotSetWhereTheConstructorReturnsBecauseItIsNotSet' => [
+                'code' => '<?php
+                    final class A {
+                        private int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                return;
+                            }
+
+                            echo "set";
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor',
+                'error_levels' => [],
+                'php_version' => '8.1',
+            ],
+            'propertySetInATryAndOnlyCheckedAfterItIsNotAlwaysSetInTheConstructor' => [
+                'code' => '<?php
+                    final class A {
+                        private int $p;
+
+                        public function __construct() {
+                            try {
+                                $this->p = random_int(0, 1);
+                            } catch (Exception) {
+                            }
+
+                            if (!isset($this->p)) {
+                                echo "a";
+                            }
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor',
+                'error_levels' => [],
+                'php_version' => '8.1',
+            ],
+            'propertyReadWhereItIsNotSetInTheConstructor' => [
+                'code' => '<?php
+                    final class A {
+                        private int $p;
+
+                        public function __construct() {
+                            if (!isset($this->p)) {
+                                echo $this->p;
+                            }
+
+                            $this->p = 1;
+                        }
+                    }',
+                'error_message' => 'UninitializedProperty',
+                'error_levels' => [],
                 'php_version' => '8.1',
             ],
             'propertyNotInitializedWhereAMethodTheConstructorCallsReturnsWhenItIsNotSet' => [
