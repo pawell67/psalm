@@ -1775,11 +1775,56 @@ final class CastAnalyzer
         string $file_path,
         PhpParser\Node\Expr\Cast $stmt,
     ): FileManipulation {
+        $contents = $codebase->getFileContents($file_path);
         $cast_start = (int) $stmt->getAttribute('startFilePos');
 
-        preg_match('/\G\(\s*\w+\s*\)\s*/', $codebase->getFileContents($file_path), $cast_token, 0, $cast_start);
+        preg_match('/\G\(\s*\w+\s*\)\s*/', $contents, $cast_token, 0, $cast_start);
 
-        return new FileManipulation($cast_start, $cast_start + strlen($cast_token[0] ?? ''), '');
+        $cast_end = $cast_start + strlen($cast_token[0] ?? '');
+        $after_pos = $cast_end;
+        $manipulations = FileManipulationBuffer::getManipulationsForFile($file_path);
+
+        for ($inner = $stmt->expr; $inner instanceof PhpParser\Node\Expr\Cast; $inner = $inner->expr) {
+            if ((int) $inner->getAttribute('startFilePos') !== $after_pos) {
+                break;
+            }
+
+            preg_match('/\G\(\s*\w+\s*\)\s*/', $contents, $inner_token, 0, $after_pos);
+            $inner_end = $after_pos + strlen($inner_token[0] ?? '');
+            $inner_manipulation = $manipulations[$after_pos . ':' . $inner_end] ?? null;
+
+            if ($inner_manipulation === null || $inner_manipulation->insertion_text !== '') {
+                break;
+            }
+
+            $after_pos = $inner_end;
+        }
+
+        $replacement = self::needsSpaceBetween($contents, $cast_start - 1, $after_pos) ? ' ' : '';
+
+        return new FileManipulation($cast_start, $cast_end, $replacement);
+    }
+
+    /**
+     * @psalm-pure
+     */
+    private static function needsSpaceBetween(string $contents, int $before_pos, int $after_pos): bool
+    {
+        if ($before_pos < 0 || $after_pos >= strlen($contents)) {
+            return false;
+        }
+
+        $before = $contents[$before_pos];
+        $after = $contents[$after_pos];
+
+        if ($before === '/' && $after === '/') {
+            return $before_pos === 0 || $contents[$before_pos - 1] !== '*';
+        }
+
+        return preg_match(
+            '/\A(?:[a-zA-Z0-9_\x80-\xff][a-zA-Z0-9_\x80-\xff\\\\]|\+\+|--|<<|\.[0-9])\z/',
+            $before . $after,
+        ) === 1;
     }
 
     /**
