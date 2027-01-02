@@ -139,6 +139,168 @@ final class NativeSymbolAvailabilityTest extends TestCase
     }
 
     /**
+     * @param list<string> $expected_issues
+     */
+    #[DataProvider('providerFunctionsReturningNativeClasses')]
+    public function testClassReturnedByNativeFunctionIsKnown(
+        string $function,
+        string $php_version,
+        string $code,
+        string $expected_type,
+        array $expected_issues,
+    ): void {
+        if (!function_exists($function)) {
+            $this->markTestSkipped($function . '() is not available');
+        }
+
+        $this->project_analyzer->setPhpVersion($php_version, 'tests');
+        $this->project_analyzer->getCodebase()->config->throw_exception = false;
+
+        $this->addFile('somefile.php', '<?php ' . $code);
+
+        $context = new Context();
+        $this->analyzeFile('somefile.php', $context);
+
+        self::assertSame($expected_type, $context->vars_in_scope['$object']->getId());
+        self::assertSame(
+            $expected_issues,
+            array_map(
+                static fn($issue): string => $issue->type,
+                IssueBuffer::getIssuesData()['somefile.php'] ?? [],
+            ),
+        );
+    }
+
+    /**
+     * @psalm-pure
+     * @return iterable<string, array{string, string, string, string, list<string>}>
+     */
+    public static function providerFunctionsReturningNativeClasses(): iterable
+    {
+        $bmp = '$object = new DateTimeImmutable(); if (rand(0, 1)) { $object = imagecreatefrombmp("a.bmp"); }';
+
+        yield 'functionAndClassAboveTheAnalysedVersion' => [
+            'imagecreatefrombmp',
+            '7.1',
+            $bmp,
+            'DateTimeImmutable|GdImage|false',
+            ['UndefinedFunction'],
+        ];
+
+        yield 'classAboveTheAnalysedVersion' => [
+            'imagecreatefrombmp',
+            '7.4',
+            $bmp,
+            'DateTimeImmutable|false|resource',
+            [],
+        ];
+
+        yield 'functionAndClassOfTheAnalysedVersion' => [
+            'imagecreatefrombmp',
+            '8.0',
+            $bmp,
+            'DateTimeImmutable|GdImage|false',
+            [],
+        ];
+
+        yield 'polyfilledFunction' => [
+            'imagecreatefrombmp',
+            '7.1',
+            'if (!function_exists("imagecreatefrombmp")) {
+                function imagecreatefrombmp(string $file): SplFileInfo { return new SplFileInfo($file); }
+            }
+            ' . $bmp,
+            'DateTimeImmutable|SplFileInfo',
+            [],
+        ];
+
+        yield 'functionImportedUnderAnotherName' => [
+            'imagecreatefrombmp',
+            '8.0',
+            'use function imagecreatefrombmp as load;
+            $object = new DateTimeImmutable(); if (rand(0, 1)) { $object = load("a.bmp"); }',
+            'DateTimeImmutable|GdImage|false',
+            [],
+        ];
+
+        yield 'opensslFunctionImportedUnderAnotherName' => [
+            'openssl_x509_read',
+            '8.3',
+            'use function openssl_x509_read as load;
+            $object = new DateTimeImmutable(); if (rand(0, 1)) { $object = load("certificate"); }',
+            'DateTimeImmutable|OpenSSLCertificate|false',
+            [],
+        ];
+
+        yield 'functionNamedByTheCallbackOfArrayMap' => [
+            'deflate_init',
+            '8.3',
+            '$object = new DateTimeImmutable(); if (rand(0, 1)) { $object = array_map("deflate_init", [15])[0]; }',
+            'DateTimeImmutable|DeflateContext|false',
+            [],
+        ];
+
+        yield 'functionNamedByTheCallbackOfCallUserFunc' => [
+            'inflate_init',
+            '8.3',
+            '$object = new DateTimeImmutable(); if (rand(0, 1)) { $object = call_user_func("inflate_init", 15); }',
+            'DateTimeImmutable|InflateContext|false',
+            [],
+        ];
+
+        yield 'functionNamedWithALeadingBackslash' => [
+            'inflate_init',
+            '8.3',
+            '$object = new DateTimeImmutable(); if (rand(0, 1)) { $object = array_map("\\\\inflate_init", [15])[0]; }',
+            'DateTimeImmutable|InflateContext|false',
+            [],
+        ];
+
+        yield 'functionNamedByAVariable' => [
+            'inflate_init',
+            '8.3',
+            '$function = "inflate_init";
+            $object = new DateTimeImmutable(); if (rand(0, 1)) { $object = $function(15); }',
+            'DateTimeImmutable|InflateContext|false',
+            [],
+        ];
+
+        yield 'functionNamedByAConstant' => [
+            'inflate_init',
+            '8.3',
+            'final class A { const F = "inflate_init"; }
+            $object = new DateTimeImmutable(); if (rand(0, 1)) { $object = call_user_func(A::F, 15); }',
+            'DateTimeImmutable|InflateContext|false',
+            [],
+        ];
+
+        yield 'namespacedFunctionAboveTheAnalysedVersion' => [
+            'Dom\import_simplexml',
+            '8.3',
+            '$object = new DateTimeImmutable();
+            if (rand(0, 1)) { $object = Dom\import_simplexml(new SimpleXMLElement("<a/>")); }',
+            'DateTimeImmutable|Dom\Attr|Dom\Element',
+            ['UndefinedFunction'],
+        ];
+    }
+
+    public function testParameterClassOfFunctionAboveTheAnalysedVersionIsKnown(): void
+    {
+        if (!function_exists('openssl_x509_verify')) {
+            $this->markTestSkipped('openssl_x509_verify() needs openssl');
+        }
+
+        $this->project_analyzer->setPhpVersion('7.3', 'tests');
+
+        $this->addFile('somefile.php', '<?php openssl_x509_verify("certificate", "key");');
+        $this->project_analyzer->getCodebase()->scanFiles();
+
+        self::assertTrue(
+            $this->project_analyzer->getCodebase()->classlike_storage_provider->has('OpenSSLCertificate'),
+        );
+    }
+
+    /**
      * @psalm-pure
      */
     #[Override]
