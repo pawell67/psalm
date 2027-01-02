@@ -324,14 +324,20 @@ final class AtomicPropertyFetchAnalyzer
                 $statements_analyzer,
                 $stmt,
                 $context,
-                $property_id,
                 $fq_class_name,
+                $prop_name,
                 $stmt_var_id,
                 false,
             );
 
         // a private property of the current class is the one read on its child, whatever the child is intersected with
-        $is_property_of_self_on_child = !$naive_property_exists
+        $is_property_of_self_on_child = (!$naive_property_exists
+                || PropertyAccessAnalyzer::isPrivatePropertyOfSelfOnChild(
+                    $codebase,
+                    $context,
+                    $fq_class_name,
+                    $prop_name,
+                ))
             && PropertyAccessAnalyzer::isPropertyOfSelfOnChild(
                 $statements_analyzer,
                 $stmt,

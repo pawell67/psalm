@@ -2807,7 +2807,14 @@ final class AssignmentAnalyzer
 
                 $object_property_type = self::getReferencedDeclaredPropertyType(
                     $codebase,
-                    $atomic_type->value,
+                    PropertyAccessAnalyzer::isPrivatePropertyOfSelfOnChild(
+                        $codebase,
+                        $context,
+                        $atomic_type->value,
+                        $property_name,
+                    )
+                        ? (string) $context->self
+                        : $atomic_type->value,
                     $property_name,
                     $receiver,
                     $property_ids,
@@ -2896,13 +2903,11 @@ final class AssignmentAnalyzer
 
         $property_ids[] = $declaring_class . '::$' . $property_name;
 
-        $class_storage = $codebase->classlike_storage_provider->get($fq_class_name);
-
         $property_type = InstancePropertyAssignmentAnalyzer::getExpandedPropertyType(
             $codebase,
             $fq_class_name,
             $property_name,
-            $class_storage,
+            $codebase->classlike_storage_provider->get($fq_class_name),
         );
 
         if ($property_type === null) {
@@ -2914,7 +2919,7 @@ final class AssignmentAnalyzer
                 $codebase,
                 $property_type,
                 $receiver,
-                $class_storage,
+                $codebase->classlike_storage_provider->get($receiver->value),
                 $declaring_class_storage,
                 true,
             )

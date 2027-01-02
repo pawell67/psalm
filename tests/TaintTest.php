@@ -17541,6 +17541,32 @@ final class TaintTest extends TestCase
                     $admin->setName((string) $_GET["name"]);
                     $admin->printName();',
             ],
+            'dontTaintAPrivatePropertyReadAgainOnASubclassWithWhatIsSetToTheOneOfTheSubclass' => [
+                'code' => '<?php
+                    class A {
+                        private string $q = "";
+
+                        public static function show(B $b): void {
+                            if ($b->q !== "") {
+                                echo $b->q;
+                            }
+
+                            $b->set((string) $_GET["q"]);
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function set(string $q): void {
+                            $this->q = $q;
+                        }
+
+                        public function get(): string {
+                            return $this->q;
+                        }
+                    }',
+            ],
             'dontTaintAPropertyOfASpecializedObjectWithWhatIsSetToAnotherByItsName' => [
                 'code' => '<?php
                     /** @psalm-taint-specialize */
@@ -44876,6 +44902,31 @@ final class TaintTest extends TestCase
                         $storage->reset((string) $_GET["id"]);
                     }',
                 'error_message' => 'TaintedHtml',
+            ],
+            'taintAPrivatePropertyWrittenOnASubclassDeclaringItToo' => [
+                'code' => '<?php
+                    class A {
+                        private string $q = "";
+
+                        public static function write(B $b): void {
+                            $b->q = (string) $_GET["q"];
+                        }
+
+                        public static function show(B $b): void {
+                            if ($b->q !== "") {
+                                echo $b->q;
+                            }
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function get(): string {
+                            return $this->q;
+                        }
+                    }',
+                'error_message' => 'TaintedHtml - src' . DIRECTORY_SEPARATOR . 'somefile.php:11:33',
             ],
             'taintThePropertyOfASubclassWithTheInputAPrivateMethodItDeclaresAgainReads' => [
                 'code' => '<?php

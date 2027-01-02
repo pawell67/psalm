@@ -500,12 +500,13 @@ final class ExistingAtomicStaticCallAnalyzer
         // a method no class defines (declared by an interface or an abstract class) has no body to collect from
         if ($appearing_method_id === null
             || !$codebase->classExtends($self, $appearing_method_id->fq_class_name)
-            || isset($context->initialized_methods[(string) $appearing_method_id])
+            // what a child class may override was followed without the private properties it sets
+            || ($context->initialized_methods[(string) $appearing_method_id] ?? true) === false
         ) {
             return;
         }
 
-        $context->initialized_methods[(string) $appearing_method_id] = true;
+        $context->initialized_methods[(string) $appearing_method_id] = false;
 
         $old_include_location = $context->include_location;
         $vars_in_scope = $context->vars_in_scope;

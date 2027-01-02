@@ -12285,6 +12285,289 @@ final class PropertyTypeTest extends TestCase
                         }
                     }',
             ],
+            'inheritedPropertySetInAProtectedMethodWhenTheChildHasAPrivateProperty' => [
+                'code' => '<?php
+                    class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->p = 1;
+                        }
+                    }
+
+                    final class WithPrivate extends Base {
+                        private int $q;
+
+                        public function __construct() {
+                            parent::__construct();
+                            $this->q = 1;
+                        }
+                    }',
+            ],
+            'ownPropertySetInAProtectedMethodNextToAPrivateProperty' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                            $this->q = 1;
+                        }
+
+                        protected function init(): void {
+                            $this->p = 1;
+                        }
+                    }',
+            ],
+            'privatePropertySetInAPrivateMethodThatAProtectedMethodCallsFirst' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                            $this->setQ();
+                        }
+
+                        protected function init(): void {
+                            $this->setQ();
+                            $this->p = 1;
+                        }
+
+                        private function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+            ],
+            'privatePropertySetBeforeAProtectedMethodSetsItAgain' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->q = 1;
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->q = 2;
+                            $this->p = $this->q;
+                        }
+                    }',
+            ],
+            'privatePropertySetThroughAParentMethodThatAProtectedMethodCallsFirst' => [
+                'code' => '<?php
+                    abstract class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->boot();
+                            $this->p = 1;
+                        }
+
+                        protected function boot(): void {
+                            $this->setQ();
+                        }
+
+                        abstract protected function setQ(): void;
+                    }
+
+                    class Child extends Base {
+                        private int $q;
+
+                        public function __construct() {
+                            $this->init();
+                            parent::boot();
+                        }
+
+                        protected function init(): void {
+                            parent::boot();
+                            $this->p = 1;
+                        }
+
+                        final protected function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+            ],
+            'privatePropertySetThroughAParentMethodThatAProtectedMethodCallsOnThisFirst' => [
+                'code' => '<?php
+                    abstract class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->boot();
+                            $this->p = 1;
+                        }
+
+                        protected function boot(): void {
+                            $this->setQ();
+                        }
+
+                        abstract protected function setQ(): void;
+                    }
+
+                    class Child extends Base {
+                        private int $q;
+
+                        public function __construct() {
+                            $this->init();
+                            $this->p = 1;
+                            parent::boot();
+                        }
+
+                        protected function init(): void {
+                            $this->boot();
+                        }
+
+                        final protected function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+            ],
+            'protectedMethodReadsAPrivatePropertyThatTheChildDeclaresToo' => [
+                'code' => '<?php
+                    abstract class Input {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->bind();
+                        }
+
+                        public function bind(): void {
+                            $this->p = 1;
+                            $this->parse();
+                        }
+
+                        abstract protected function parse(): void;
+                    }
+
+                    class ArgvInput extends Input {
+                        /** @var list<string> */
+                        private array $tokens;
+
+                        public function __construct() {
+                            $this->tokens = ["a"];
+                            parent::__construct();
+                        }
+
+                        protected function parse(): void {
+                            echo count($this->tokens);
+                        }
+                    }
+
+                    final class CompletionInput extends ArgvInput {
+                        private ?string $tokens;
+
+                        public function __construct() {
+                            parent::__construct();
+                            $this->tokens = null;
+                        }
+
+                        public function get(): ?string {
+                            return $this->tokens;
+                        }
+                    }',
+            ],
+            'privatePropertyAccessedOnAChildThatDeclaresItToo' => [
+                'code' => '<?php
+                    class A {
+                        private int $q = 1;
+
+                        public static function read(B $b): int {
+                            return $b->q;
+                        }
+
+                        public static function write(B $b): void {
+                            $b->q = 5;
+                            $b->q++;
+                        }
+
+                        public static function reference(B $b): void {
+                            $q = &$b->q;
+                            $q = 5;
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function get(): string {
+                            return $this->q;
+                        }
+                    }',
+            ],
+            'privatePropertyAccessedOnAChildThatDeclaresItTooWithMagicMethods' => [
+                'code' => '<?php
+                    class A {
+                        private int $q = 1;
+
+                        public static function read(B $b): int {
+                            $b->q = 5;
+
+                            return $b->q;
+                        }
+
+                        public static function readOnly(B $b): int {
+                            return $b->q;
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function __get(string $name): string {
+                            return $name . $this->q;
+                        }
+
+                        public function __set(string $name, string $value): void {
+                            echo $name . $value;
+                        }
+                    }',
+            ],
+            'privatePropertyOfATraitAccessedOnAChildThatDeclaresItToo' => [
+                'code' => '<?php
+                    trait T {
+                        private int $q = 1;
+                    }
+
+                    class A {
+                        use T;
+
+                        public static function write(B $b): int {
+                            $b->q = 5;
+
+                            return $b->q;
+                        }
+
+                        public static function read(B $b): int {
+                            return $b->q;
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function get(): string {
+                            return $this->q;
+                        }
+                    }',
+            ],
             'setPropertyInParentWithPrivateConstructor' => [
                 'code' => '<?php
                     namespace NS;
@@ -17749,6 +18032,29 @@ final class PropertyTypeTest extends TestCase
                     }',
                 'error_message' => 'InaccessibleProperty',
             ],
+            'privatePropertyOfAnotherTypeAssignedOnAChildThatDeclaresItToo' => [
+                'code' => '<?php
+                    class A {
+                        private int $q = 1;
+
+                        public static function write(B $b): void {
+                            $b->q = "a";
+                        }
+
+                        public function get(): int {
+                            return $this->q;
+                        }
+                    }
+
+                    final class B extends A {
+                        private string $q = "";
+
+                        public function getOwn(): string {
+                            return $this->q;
+                        }
+                    }',
+                'error_message' => 'InvalidPropertyAssignmentValue - src' . DIRECTORY_SEPARATOR . 'somefile.php:6:37 - $b->q with declared type \'int',
+            ],
             'privatePropertyOfTheTraitOfAParentRedeclaredInASubclassIsInaccessibleFromASibling' => [
                 'code' => '<?php
                     trait T
@@ -19959,6 +20265,169 @@ final class PropertyTypeTest extends TestCase
                         private function privateMethod() : void {}
                     }',
                 'error_message' => 'PropertyNotSetInConstructor - src' . DIRECTORY_SEPARATOR . 'somefile.php:2',
+            ],
+            'privatePropertySetOnlyInAProtectedMethodNextToAnInheritedProperty' => [
+                'code' => '<?php
+                    class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->p = 1;
+                        }
+                    }
+
+                    class Child extends Base {
+                        private int $q;
+
+                        public function __construct() {
+                            parent::__construct();
+                            $this->setQ();
+                        }
+
+                        protected function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor - src' . DIRECTORY_SEPARATOR . 'somefile.php:15:37 - Property Child::$q is not defined in constructor of Child or in any private or final methods',
+            ],
+            'privatePropertySetOnlyInAPrivateMethodThatAProtectedMethodCalls' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->setQ();
+                            $this->p = 1;
+                        }
+
+                        private function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor - src' . DIRECTORY_SEPARATOR . 'somefile.php:3:37 - Property A::$q is',
+            ],
+            'privatePropertyReadAfterOnlyAProtectedMethodSetIt' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                            echo $this->q;
+                        }
+
+                        protected function init(): void {
+                            $this->q = 1;
+                            $this->p = 1;
+                        }
+                    }',
+                'error_message' => 'UninitializedProperty - src' . DIRECTORY_SEPARATOR . 'somefile.php:8:34',
+            ],
+            'privatePropertyReadAfterOnlyAProtectedMethodSetItUnderADynamicName' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init(rand(0, 1) ? "q" : "p");
+                            echo $this->q;
+                            $this->q = 1;
+                            $this->p = 1;
+                        }
+
+                        /** @param "q"|"p" $key */
+                        protected function init(string $key): void {
+                            $this->$key = 1;
+                        }
+                    }',
+                'error_message' => 'UninitializedProperty - src' . DIRECTORY_SEPARATOR . 'somefile.php:8:34',
+            ],
+            'privatePropertyReadAfterOnlyAProtectedMethodSetItUnderAnUnknownName' => [
+                'code' => '<?php
+                    class A {
+                        private int $q;
+                        protected int $p;
+
+                        public function __construct(string $key) {
+                            $this->init($key);
+                            echo $this->q;
+                            $this->q = 1;
+                            $this->p = 1;
+                        }
+
+                        protected function init(string $key): void {
+                            $this->$key = 1;
+                        }
+                    }',
+                'error_message' => 'UninitializedProperty - src' . DIRECTORY_SEPARATOR . 'somefile.php:8:34',
+                'error_levels' => ['DynamicPropertyAssignment'],
+            ],
+            'privatePropertySetInAFinalMethodThatAProtectedMethodOfTheParentCalls' => [
+                'code' => '<?php
+                    abstract class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->boot();
+                            $this->p = 1;
+                        }
+
+                        protected function boot(): void {
+                            $this->setQ();
+                        }
+
+                        abstract protected function setQ(): void;
+                    }
+
+                    class Child extends Base {
+                        private int $q;
+
+                        final protected function setQ(): void {
+                            $this->q = 1;
+                        }
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor - src' . DIRECTORY_SEPARATOR . 'somefile.php:22:37 - Property Child::$q is',
+            ],
+            'inheritedPropertyNotSetInTheOverrideWhenTheChildHasAPrivateProperty' => [
+                'code' => '<?php
+                    class Base {
+                        protected int $p;
+
+                        public function __construct() {
+                            $this->init();
+                        }
+
+                        protected function init(): void {
+                            $this->p = 1;
+                        }
+                    }
+
+                    final class Child extends Base {
+                        private int $q;
+
+                        public function __construct() {
+                            parent::__construct();
+                            $this->q = 1;
+                        }
+
+                        protected function init(): void {}
+                    }',
+                'error_message' => 'PropertyNotSetInConstructor - src' . DIRECTORY_SEPARATOR . 'somefile.php:14:33 - Property Child::$p is not defined in constructor of Child or in any methods called in the constructor',
             ],
             'privatePropertySetInParentConstructorReversedOrder' => [
                 'code' => '<?php

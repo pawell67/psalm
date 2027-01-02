@@ -944,7 +944,13 @@ final class InstancePropertyFetchAnalyzer
             ? $object_type
             : null;
 
-        if (!$property_exists
+        if ((!$property_exists
+                || PropertyAccessAnalyzer::isPrivatePropertyOfSelfOnChild(
+                    $codebase,
+                    $context,
+                    $object_type->value,
+                    $prop_name,
+                ))
             && PropertyAccessAnalyzer::isPropertyOfSelfOnChild(
                 $statements_analyzer,
                 $stmt,

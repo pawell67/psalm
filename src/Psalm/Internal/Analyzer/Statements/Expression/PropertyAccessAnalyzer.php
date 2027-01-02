@@ -318,8 +318,8 @@ final class PropertyAccessAnalyzer
                     $statements_analyzer,
                     $stmt,
                     $context,
-                    $fq_class_name . '::$' . $prop_name,
                     $fq_class_name,
+                    $prop_name,
                     $lhs_var_id,
                     $is_write,
                 )
@@ -341,15 +341,21 @@ final class PropertyAccessAnalyzer
         StatementsAnalyzer $statements_analyzer,
         Expr $stmt,
         Context $context,
-        string $property_id,
         string $fq_class_name,
+        string $prop_name,
         ?string $lhs_var_id,
         bool $is_write,
     ): bool {
         return $lhs_var_id !== '$this'
             && $fq_class_name !== $context->self
+            && !self::isPrivatePropertyOfSelfOnChild(
+                $statements_analyzer->codebase,
+                $context,
+                $fq_class_name,
+                $prop_name,
+            )
             && ClassLikeAnalyzer::checkPropertyVisibility(
-                $property_id,
+                $fq_class_name . '::$' . $prop_name,
                 $context,
                 $statements_analyzer,
                 new CodeLocation($statements_analyzer, $stmt),
@@ -385,6 +391,32 @@ final class PropertyAccessAnalyzer
                     ? new CodeLocation($statements_analyzer, $stmt)
                     : null,
             );
+    }
+
+    /**
+     * Whether the current class accesses its own private property on an object of a child class, also if the child has
+     * a property of that name
+     *
+     * @psalm-mutation-free
+     */
+    public static function isPrivatePropertyOfSelfOnChild(
+        Codebase $codebase,
+        Context $context,
+        string $fq_class_name,
+        string $prop_name,
+    ): bool {
+        if ($context->self === null
+            || $fq_class_name === $context->self
+            || !$codebase->classlikes->classExtends($fq_class_name, $context->self)
+        ) {
+            return false;
+        }
+
+        $property = $codebase->properties->findStorage($context->self . '::$' . $prop_name);
+
+        return $property !== null
+            && !$property->is_static
+            && $property->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE;
     }
 
     /**

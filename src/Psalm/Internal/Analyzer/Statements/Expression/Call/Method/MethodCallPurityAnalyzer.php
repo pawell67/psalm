@@ -1433,8 +1433,8 @@ final class MethodCallPurityAnalyzer
             $statements_analyzer,
             $stmt,
             $context,
-            $class_storage->name . '::$' . $name,
             $class_storage->name,
+            $name,
             $lhs_var_id,
             false,
         );

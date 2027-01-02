@@ -2546,7 +2546,13 @@ final class InstancePropertyAssignmentAnalyzer
 
         if ($context->self !== null
             && $fq_class_name !== $context->self
-            && !$codebase->propertyExists($property_id, false, $statements_analyzer, $context)
+            && (!$codebase->propertyExists($property_id, false, $statements_analyzer, $context)
+                || PropertyAccessAnalyzer::isPrivatePropertyOfSelfOnChild(
+                    $codebase,
+                    $context,
+                    $fq_class_name,
+                    $prop_name,
+                ))
             && $is_recovered_by_self($fq_class_name)
         ) {
             $property_id = $context->self . '::$' . $prop_name;
