@@ -3518,6 +3518,237 @@ final class TraitTest extends TestCase
                     }
                 ',
             ],
+            'traitDeclaredInFunction' => [
+                'code' => '<?php
+                    function load(): string {
+                        trait Greets {
+                            public function greet(): string {
+                                return "hello";
+                            }
+                        }
+
+                        final class Greeter {
+                            use Greets;
+                        }
+
+                        return (new Greeter())->greet();
+                    }
+
+                    $result = load();',
+                'assertions' => [
+                    '$result===' => 'string',
+                ],
+            ],
+            'traitDeclaredInClosure' => [
+                'code' => '<?php
+                    $load = static function (): int {
+                        trait Counts {
+                            public function count(): int {
+                                return 1;
+                            }
+                        }
+
+                        final class Counter {
+                            use Counts;
+                        }
+
+                        return (new Counter())->count();
+                    };
+
+                    $result = $load();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
+            'traitDeclaredInClosureUsedOutside' => [
+                'code' => '<?php
+                    spl_autoload_register(static function (string $name): void {
+                        if ($name === "LoadedTrait") {
+                            trait LoadedTrait {
+                                public function value(): int {
+                                    return 99;
+                                }
+                            }
+                        }
+                    });
+
+                    final class Consumer {
+                        use LoadedTrait;
+                    }
+
+                    $result = (new Consumer())->value();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
+            'traitDeclaredInClosureInsideArrowFunction' => [
+                'code' => '<?php
+                    $load = static fn(): int => (static function (): int {
+                        trait Counts {
+                            public function count(): int {
+                                return 1;
+                            }
+                        }
+
+                        final class Counter {
+                            use Counts;
+                        }
+
+                        return (new Counter())->count();
+                    })();
+
+                    $result = $load();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
+            'traitDeclaredInFunctionInsideMethod' => [
+                'code' => '<?php
+                    final class Loader {
+                        public function load(): int {
+                            function defineTrait(): int {
+                                trait Computes {
+                                    public function compute(): int {
+                                        return 42;
+                                    }
+                                }
+
+                                final class Computer {
+                                    use Computes;
+                                }
+
+                                return (new Computer())->compute();
+                            }
+
+                            return defineTrait();
+                        }
+                    }
+
+                    $result = (new Loader())->load();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
+            'traitDeclaredInFunctionInsideTraitMethod' => [
+                'code' => '<?php
+                    trait Outer {
+                        public function load(): int {
+                            function defineInnerTrait(): int {
+                                trait Inner {
+                                    public function value(): int {
+                                        return 7;
+                                    }
+                                }
+
+                                final class Holder {
+                                    use Inner;
+                                }
+
+                                return (new Holder())->value();
+                            }
+
+                            return defineInnerTrait();
+                        }
+                    }
+
+                    final class Runner {
+                        use Outer;
+                    }
+
+                    $result = (new Runner())->load();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
+            'traitDeclaredInIfInsideFunction' => [
+                'code' => '<?php
+                    function load(bool $flag): string {
+                        if ($flag) {
+                            trait Initializes {
+                                private string $greeting;
+
+                                private function init(): void {
+                                    $this->greeting = "hi";
+                                }
+
+                                public function greet(): string {
+                                    return $this->greeting;
+                                }
+                            }
+
+                            final class Greeter {
+                                use Initializes;
+
+                                public function __construct() {
+                                    $this->init();
+                                }
+                            }
+
+                            return (new Greeter())->greet();
+                        }
+
+                        return "";
+                    }
+
+                    $result = load(true);',
+                'assertions' => [
+                    '$result===' => 'string',
+                ],
+            ],
+            'traitDeclaredInNamespacedFunction' => [
+                'code' => '<?php
+                    namespace NS;
+
+                    function load(): string {
+                        trait Greets {
+                            public function greet(): string {
+                                return "hello";
+                            }
+                        }
+
+                        final class Greeter {
+                            use Greets;
+                        }
+
+                        return (new Greeter())->greet();
+                    }
+
+                    $result = load();',
+                'assertions' => [
+                    '$result===' => 'string',
+                ],
+            ],
+            'traitDeclaredInFunctionInsideElseBranch' => [
+                'code' => '<?php
+                    namespace NS;
+
+                    if (interface_exists(\Missing\I::class)) {
+                        trait T {
+                            public function f(): int {
+                                return \Missing\Util::x();
+                            }
+                        }
+                    } else {
+                        function load(): int {
+                            trait T {
+                                public function f(): int {
+                                    return 1;
+                                }
+                            }
+
+                            final class U {
+                                use T;
+                            }
+
+                            return (new U())->f();
+                        }
+                    }
+
+                    $result = load();',
+                'assertions' => [
+                    '$result===' => 'int',
+                ],
+            ],
             'constant in trait' => [
                 'code' => <<<'PHP'
                     <?php
@@ -5366,6 +5597,21 @@ final class TraitTest extends TestCase
                         use B;
                     }',
                 'error_message' => 'InvalidReturnType',
+            ],
+            'traitDeclaredInFunctionWithBadReturnType' => [
+                'code' => '<?php
+                    function load(): void {
+                        trait Greets {
+                            public function greet(): string {
+                                return 5;
+                            }
+                        }
+
+                        final class Greeter {
+                            use Greets;
+                        }
+                    }',
+                'error_message' => 'InvalidReturnType - src' . DIRECTORY_SEPARATOR . 'somefile.php:4:54',
             ],
             'replaceTraitMethod' => [
                 'code' => '<?php

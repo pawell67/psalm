@@ -50,19 +50,27 @@ final class TraitFinder extends PhpParser\NodeVisitorAbstract
                 // may not have that attribute
 
                 $fq_trait_name_parts = explode('\\', $this->fq_trait_name);
+                $matched = strcasecmp($node->name->name, end($fq_trait_name_parts)) === 0;
+            } else {
+                $matched = strcasecmp($resolved_name, $this->fq_trait_name) === 0;
+            }
 
-                if (strcasecmp($node->name->name, end($fq_trait_name_parts)) === 0) {
-                    $this->matching_trait_nodes[] = $node;
-                }
-            } elseif (strcasecmp($resolved_name, $this->fq_trait_name) === 0) {
+            if ($matched) {
                 $this->matching_trait_nodes[] = $node;
+
+                if ($this->start_file_pos !== null && $node->getStartFilePos() === $this->start_file_pos) {
+                    return PhpParser\NodeVisitor::STOP_TRAVERSAL;
+                }
             }
         }
 
-        if ($node instanceof PhpParser\Node\Stmt\ClassLike
-            || $node instanceof PhpParser\Node\FunctionLike
-        ) {
-            return PhpParser\NodeVisitor::DONT_TRAVERSE_CHILDREN;
+        if ($this->start_file_pos !== null) {
+            $start = $node->getStartFilePos();
+            $end = $node->getEndFilePos();
+
+            if ($start >= 0 && $end >= 0 && ($start > $this->start_file_pos || $end < $this->start_file_pos)) {
+                return PhpParser\NodeVisitor::DONT_TRAVERSE_CHILDREN;
+            }
         }
 
         return null;
@@ -76,7 +84,7 @@ final class TraitFinder extends PhpParser\NodeVisitorAbstract
 
         if ($this->start_file_pos !== null) {
             foreach ($this->matching_trait_nodes as $node) {
-                if ((int) $node->getAttribute('startFilePos') === $this->start_file_pos) {
+                if ($node->getStartFilePos() === $this->start_file_pos) {
                     return $node;
                 }
             }
