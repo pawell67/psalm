@@ -14,6 +14,7 @@ use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\ConditionIssueFactory;
 use Psalm\Internal\Analyzer\ExtensionRequirementAnalyzer;
+use Psalm\Internal\Analyzer\InheritedMethodTaints;
 use Psalm\Internal\Analyzer\Statements\Expression\ArrayAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\AssertionFinder;
 use Psalm\Internal\Analyzer\Statements\Expression\Assignment\ArrayAssignmentAnalyzer;
@@ -3298,6 +3299,13 @@ class Reconciler
                                     $part_keeps_value = $property_names !== [];
 
                                     foreach ($property_names as $name) {
+                                        $class_of_property = self::getClassOfReadProperty(
+                                            $codebase,
+                                            $existing_key_type_part->value,
+                                            $name,
+                                            $statements_analyzer,
+                                        );
+
                                         $name_type = AtomicPropertyFetchAnalyzer::getEnumPropertyType(
                                             $codebase,
                                             $codebase->classlike_storage_provider->get($existing_key_type_part->value),
@@ -3307,7 +3315,7 @@ class Reconciler
                                             $name,
                                         ) ?? self::getPropertyType(
                                             $codebase,
-                                            $existing_key_type_part->value,
+                                            $class_of_property,
                                             $name,
                                             $statements_analyzer,
                                             $code_location,
@@ -3327,7 +3335,7 @@ class Reconciler
                                             && $part_keeps_value
                                             && self::isReadonlyProperty(
                                                 $codebase,
-                                                $existing_key_type_part->value,
+                                                $class_of_property,
                                                 $name,
                                             );
                                     }
@@ -3779,6 +3787,28 @@ class Reconciler
             [],
             false,
         ) !== true;
+    }
+
+    /**
+     * The class whose property is read: a private property of the current class is the one read on its child
+     */
+    private static function getClassOfReadProperty(
+        Codebase $codebase,
+        string $fq_class_name,
+        string $property_name,
+        ?StatementsAnalyzer $statements_analyzer,
+    ): string {
+        $self = $statements_analyzer?->getFQCLN();
+        $declaring_class = $self !== null
+            ? $codebase->properties->getDeclaringClassForProperty($self . '::$' . $property_name, true)
+            : null;
+
+        return $self !== null
+            && $declaring_class !== null
+            && InheritedMethodTaints::isPrivateIn($codebase, $declaring_class, $property_name)
+            && $codebase->classExtends($fq_class_name, $self)
+            ? $self
+            : $fq_class_name;
     }
 
     private static function getPropertyType(
