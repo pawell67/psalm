@@ -1823,6 +1823,132 @@ final class EnumTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.1',
             ],
+            'pureReadOfEnumProperties' => [
+                'code' => '<?php
+                    enum Suit: string {
+                        case Hearts = "h";
+                    }
+
+                    interface Label extends UnitEnum {}
+                    interface Coded extends BackedEnum {}
+                    interface Plain {}
+
+                    /** @psalm-pure */
+                    function unit(UnitEnum $e): string {
+                        $name = $e->name;
+                        /** @psalm-check-type-exact $name = non-empty-string */
+                        return $name;
+                    }
+
+                    /** @psalm-pure */
+                    function backed(BackedEnum $e): string {
+                        $name = $e->name;
+                        $value = $e->value;
+                        /** @psalm-check-type-exact $name = non-empty-string */
+                        /** @psalm-check-type-exact $value = int|string */
+                        return $name . (string) $value;
+                    }
+
+                    /** @psalm-pure */
+                    function extendedUnit(Label $e): string {
+                        $name = $e->name;
+                        /** @psalm-check-type-exact $name = non-empty-string */
+                        return $name;
+                    }
+
+                    /** @psalm-pure */
+                    function extendedBacked(Coded $e): string {
+                        return $e->name . (string) $e->value;
+                    }
+
+                    /** @psalm-pure */
+                    function concrete(Suit $e): string {
+                        return $e->name . $e->value;
+                    }
+
+                    /** @psalm-pure */
+                    function intersectedWithUnit(Plain&UnitEnum $e): string {
+                        $name = $e->name;
+                        /** @psalm-check-type-exact $name = non-empty-string */
+                        return $name;
+                    }
+
+                    /** @psalm-pure */
+                    function unitIntersectedWithPlain(UnitEnum&Plain $e): string {
+                        return $e->name;
+                    }
+
+                    /** @psalm-pure */
+                    function unitIntersectedWithBacked(UnitEnum&BackedEnum $e): int|string {
+                        return $e->value;
+                    }
+
+                    /**
+                     * @template T of UnitEnum
+                     * @param T $e
+                     * @psalm-pure
+                     */
+                    function templateUnit(UnitEnum $e): string {
+                        return $e->name;
+                    }
+
+                    /** @psalm-pure */
+                    function nullableUnit(?UnitEnum $e): ?string {
+                        return $e?->name;
+                    }
+
+                    /** @psalm-pure */
+                    function issetUnit(UnitEnum $e): bool {
+                        return isset($e->name);
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
+            'repeatedPureReadOfEnumInterfaceProperties' => [
+                'code' => '<?php
+                    interface Label extends UnitEnum {}
+                    interface Coded extends BackedEnum {}
+                    interface Plain {}
+
+                    /** @psalm-pure */
+                    function unitTwice(UnitEnum $e): string {
+                        if ($e->name === "Hearts") {
+                            return $e->name;
+                        }
+                        return "other";
+                    }
+
+                    /** @psalm-pure */
+                    function backedTwice(BackedEnum $e): string {
+                        $a = $e->name;
+                        if (is_string($e->value)) {
+                            return $a . $e->name . $e->value;
+                        }
+                        return $e->name;
+                    }
+
+                    /** @psalm-pure */
+                    function extendedUnitTwice(Label $e): string {
+                        $a = $e->name;
+                        return $a . $e->name;
+                    }
+
+                    /** @psalm-pure */
+                    function extendedBackedTwice(Coded $e): string {
+                        $a = (string) $e->value;
+                        return $a . (string) $e->value;
+                    }
+
+                    /** @psalm-pure */
+                    function intersectedTwice(UnitEnum&Plain $e): string {
+                        $a = $e->name;
+                        return $a . $e->name;
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
             'valueOfAnEnumInterfaceIsKnownWhenAnyPartOfItsIntersectionIsBacked' => [
                 'code' => '<?php
                     interface Label extends UnitEnum {}

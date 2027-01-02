@@ -1655,6 +1655,18 @@ final class NativeSymbolAvailabilityTest extends TestCase
             'php_version' => '8.0',
         ];
 
+        yield 'backedEnumValueBelowItsVersion' => [
+            'code' => '<?php
+                /** @psalm-suppress UndefinedClass */
+                function f(BackedEnum $e): int|string {
+                    return $e->value;
+                }
+            ',
+            'error_message' => 'UndefinedPropertyFetch',
+            'error_levels' => [],
+            'php_version' => '8.0',
+        ];
+
         yield 'attributeBelowItsVersion' => [
             'code' => '<?php
                 // No polyfill and analysing below 8.5, so #[\NoDiscard] is not available: Psalm

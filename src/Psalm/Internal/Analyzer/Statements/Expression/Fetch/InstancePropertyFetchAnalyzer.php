@@ -1143,15 +1143,21 @@ final class InstancePropertyFetchAnalyzer
             );
         }
 
-        AtomicPropertyFetchAnalyzer::signalFetchMutation(
-            $statements_analyzer,
-            $stmt,
-            $context,
-            $stmt_var_id,
-            $stmt_type,
-            $class_storage,
-            false,
-        );
+        if (!$class_storage->is_interface
+            || !AtomicPropertyFetchAnalyzer::isEnumInterface($codebase, $class_storage->name)
+            || ($prop_name !== 'name' && $prop_name !== 'value')
+            || UnsetAnalyzer::writesFetchedProperty($context, $stmt, $stmt_type)
+        ) {
+            AtomicPropertyFetchAnalyzer::signalFetchMutation(
+                $statements_analyzer,
+                $stmt,
+                $context,
+                $stmt_var_id,
+                $stmt_type,
+                $class_storage,
+                false,
+            );
+        }
 
         return $stmt_type;
     }

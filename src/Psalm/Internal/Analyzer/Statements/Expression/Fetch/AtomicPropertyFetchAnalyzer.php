@@ -249,11 +249,21 @@ final class AtomicPropertyFetchAnalyzer
 
         $property_id = $fq_class_name . '::$' . $prop_name;
 
-        // only interfaces have parent interfaces
         if ($class_storage->is_enum
             || ($class_storage->is_interface
-                && in_array('UnitEnum', $codebase->getParentInterfaces($fq_class_name), true))
+                && self::isEnumInterface($codebase, $fq_class_name))
         ) {
+            if (!$class_storage->is_enum && ($prop_name === 'name' || $prop_name === 'value')) {
+                PropertyAccessAnalyzer::checkDeclaredProperty(
+                    $statements_analyzer,
+                    $stmt,
+                    $context,
+                    $prop_name,
+                    $property_id,
+                    $class_storage,
+                    false,
+                );
+            }
             // only BackedEnum declares value: a pure enum may implement an interface that extends only UnitEnum
             if ($prop_name === 'value'
                 && !$class_storage->is_enum
@@ -2316,7 +2326,7 @@ final class AtomicPropertyFetchAnalyzer
      *
      * @psalm-pure
      */
-    private static function isEnumInterface(Codebase $codebase, string $interface): bool
+    public static function isEnumInterface(Codebase $codebase, string $interface): bool
     {
         return strtolower($interface) === 'unitenum'
             || in_array('UnitEnum', $codebase->getParentInterfaces($interface), true);
